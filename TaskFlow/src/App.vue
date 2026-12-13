@@ -40,6 +40,8 @@ const isDateMenuOpen = ref<boolean>(false);
 const isAssigneeMenuOpen = ref<boolean>(false);
 const calendarMonth = ref<Date>(new Date());
 const modalTitleInputRef = ref<HTMLInputElement | null>(null);
+const folderNameInputRef = ref<HTMLInputElement | null>(null);
+const joinTicketInputRef = ref<HTMLTextAreaElement | null>(null);
 
 const isFolderModalOpen = ref<boolean>(false);
 const newFolderName = ref<string>('');
@@ -54,6 +56,7 @@ const syncNotice = ref<string>('');
 const isEditingProfile = ref<boolean>(false);
 const draftProfileName = ref<string>('');
 let unlistenTasksUpdated: UnlistenFn | null = null;
+let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
 
 const activeFolder = computed<TeamFolder | undefined>(() =>
   folders.value.find((f) => f.id === activeFolderId.value),
@@ -161,12 +164,14 @@ const calendarDays = computed<CalendarDay[]>(() => {
   const year = calendarMonth.value.getFullYear();
   const month = calendarMonth.value.getMonth();
   const firstOfMonth = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
   const startOffset = (firstOfMonth.getDay() + 6) % 7; // Monday = 0
+  const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
   const startDate = new Date(year, month, 1 - startOffset);
   const todayIso = localIsoDate(0);
 
   const days: CalendarDay[] = [];
-  for (let i = 0; i < 42; i += 1) {
+  for (let i = 0; i < totalCells; i += 1) {
     const cell = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
     const cellYear = cell.getFullYear();
     const cellMonth = String(cell.getMonth() + 1).padStart(2, '0');
@@ -213,6 +218,11 @@ function pickCalendarDate(iso: string): void {
 function selectQuickDate(offsetDays: number): void {
   draftDueDate.value = localIsoDate(offsetDays);
   isDateMenuOpen.value = false;
+}
+
+function memberInitial(name: string): string {
+  const trimmed = name.trim();
+  return trimmed ? trimmed.charAt(0).toUpperCase() : '?';
 }
 
 function memberNameById(id?: string): string {
@@ -286,6 +296,12 @@ async function handleCreateInviteTicket(): Promise<void> {
     if (navigator.clipboard) {
       await navigator.clipboard.writeText(ticket);
       inviteCopied.value = true;
+      if (copyResetTimer) {
+        clearTimeout(copyResetTimer);
+      }
+      copyResetTimer = setTimeout(() => {
+        inviteCopied.value = false;
+      }, 2500);
     }
   } catch (err: unknown) {
     errorMessage.value = formatError(err);
@@ -335,6 +351,16 @@ async function handleSyncNow(): Promise<void> {
   } finally {
     isSyncing.value = false;
   }
+}
+
+function openCreateFolderModal(): void {
+  isFolderModalOpen.value = true;
+  void nextTick(() => folderNameInputRef.value?.focus());
+}
+
+function openJoinFolderModal(): void {
+  isJoinModalOpen.value = true;
+  void nextTick(() => joinTicketInputRef.value?.focus());
 }
 
 async function handleCreateFolder(): Promise<void> {
@@ -523,7 +549,38 @@ async function handleDeleteTask(taskId: string): Promise<void> {
   }
 }
 
+function handleGlobalKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape') {
+    return;
+  }
+  if (isDateMenuOpen.value || isAssigneeMenuOpen.value) {
+    isDateMenuOpen.value = false;
+    isAssigneeMenuOpen.value = false;
+    return;
+  }
+  if (isModalOpen.value) {
+    closeModal();
+    return;
+  }
+  if (isFolderModalOpen.value) {
+    isFolderModalOpen.value = false;
+    return;
+  }
+  if (isJoinModalOpen.value) {
+    isJoinModalOpen.value = false;
+    return;
+  }
+  if (isMembersModalOpen.value) {
+    isMembersModalOpen.value = false;
+    return;
+  }
+  if (isEditingProfile.value) {
+    isEditingProfile.value = false;
+  }
+}
+
 onMounted(async () => {
+  window.addEventListener('keydown', handleGlobalKeydown);
   void loadInitialData();
   unlistenTasksUpdated = await listen<string>('tasks-updated', (event) => {
     if (event.payload === activeFolderId.value) {
@@ -533,6 +590,10 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', handleGlobalKeydown);
+  if (copyResetTimer) {
+    clearTimeout(copyResetTimer);
+  }
   if (unlistenTasksUpdated) {
     unlistenTasksUpdated();
     unlistenTasksUpdated = null;
@@ -593,7 +654,7 @@ onUnmounted(() => {
           <button
             type="button"
             class="folder-tab add-folder-tab"
-            @click="isFolderModalOpen = true"
+            @click="openCreateFolderModal"
           >
             <span class="material-symbols-outlined folder-tab-icon" aria-hidden="true">
               create_new_folder
@@ -603,7 +664,7 @@ onUnmounted(() => {
           <button
             type="button"
             class="folder-tab add-folder-tab"
-            @click="isJoinModalOpen = true"
+            @click="openJoinFolderModal"
           >
             <span class="material-symbols-outlined folder-tab-icon" aria-hidden="true">
               link
@@ -620,7 +681,7 @@ onUnmounted(() => {
             <span v-if="syncNotice" class="sync-notice">{{ syncNotice }}</span>
             <button
               type="button"
-              class="detail-btn members-btn"
+              class="ghost-action-btn"
               :disabled="isSyncing"
               @click="handleSyncNow"
             >
@@ -629,7 +690,7 @@ onUnmounted(() => {
             </button>
             <button
               type="button"
-              class="detail-btn members-btn"
+              class="ghost-action-btn"
               @click="isMembersModalOpen = true"
             >
               <span class="material-symbols-outlined" aria-hidden="true">group</span>
@@ -702,10 +763,7 @@ onUnmounted(() => {
           </div>
 
           <div v-if="pendingTasks.length === 0" class="empty-state">
-            <p class="empty-text">Chưa có việc cần làm. Thêm một nhiệm vụ để bắt đầu ngày mới.</p>
-            <button type="button" class="detail-btn" @click="openCreateModal">
-              Tạo nhiệm vụ đầu tiên
-            </button>
+            <p class="empty-text">Chưa có việc cần làm. Gõ ở trên để thêm nhanh hoặc bấm Chi tiết.</p>
           </div>
 
           <div v-else class="task-list">
@@ -1051,7 +1109,6 @@ onUnmounted(() => {
       v-if="isFolderModalOpen"
       class="modal-backdrop"
       @click.self="isFolderModalOpen = false"
-      @keydown.esc="isFolderModalOpen = false"
     >
       <div class="modal-card modal-compact" role="dialog" aria-modal="true" aria-label="Tạo folder team">
         <div class="modal-top">
@@ -1064,14 +1121,17 @@ onUnmounted(() => {
           </button>
         </div>
         <input
+          ref="folderNameInputRef"
           v-model="newFolderName"
           type="text"
           class="modal-title-input"
-          placeholder="Tên folder team (VD: Dự án Mobile)..."
+          placeholder="Tên folder..."
           @keydown.enter.prevent="handleCreateFolder"
         />
         <div class="modal-footer">
-          <span class="hint">Bạn có thể mời thành viên qua P2P ở bước tiếp theo</span>
+          <span class="hint">
+            Nhấn <kbd>Enter ↵</kbd> để tạo
+          </span>
           <div class="modal-buttons">
             <button type="button" class="btn-ghost" @click="isFolderModalOpen = false">Hủy</button>
             <button
@@ -1091,7 +1151,6 @@ onUnmounted(() => {
       v-if="isMembersModalOpen"
       class="modal-backdrop"
       @click.self="isMembersModalOpen = false"
-      @keydown.esc="isMembersModalOpen = false"
     >
       <div class="modal-card modal-compact" role="dialog" aria-modal="true" aria-label="Thành viên folder">
         <div class="modal-top">
@@ -1104,37 +1163,47 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <div class="invite-box">
-          <div class="invite-head">
+        <div class="invite-row">
+          <div class="invite-copy-col">
             <span class="invite-title">Mời qua P2P Internet</span>
-            <button
-              type="button"
-              class="detail-btn"
-              :disabled="isSubmitting"
-              @click="handleCreateInviteTicket"
-            >
-              {{ inviteCopied ? 'Đã sao chép mã mời' : 'Tạo & sao chép mã mời' }}
-            </button>
+            <span class="invite-desc">
+              Sao chép mã mời gửi cho đồng đội tham gia folder
+            </span>
           </div>
-          <textarea
-            v-if="inviteTicket"
-            :value="inviteTicket"
-            readonly
-            rows="2"
-            class="invite-ticket-output"
-            aria-label="Mã mời P2P"
-            @focus="($event.target as HTMLTextAreaElement).select()"
-          />
+          <button
+            type="button"
+            class="btn-primary invite-copy-btn"
+            :disabled="isSubmitting"
+            @click="handleCreateInviteTicket"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">
+              {{ inviteCopied ? 'check' : 'content_copy' }}
+            </span>
+            <span>{{ inviteCopied ? 'Đã sao chép' : 'Sao chép mã mời' }}</span>
+          </button>
         </div>
 
-        <div class="members-list">
-          <div v-for="member in folderMembers" :key="member.id" class="member-row">
-            <span class="member-name">{{ member.name }}</span>
-            <span v-if="member.id === profile?.id" class="os-badge">Bạn</span>
+        <div class="members-section">
+          <div class="members-section-head">
+            <span>Thành viên</span>
+            <span class="tabular-nums">{{ folderMembers.length }}</span>
+          </div>
+
+          <div class="members-list">
+            <div v-for="member in folderMembers" :key="member.id" class="member-row">
+              <div class="member-info">
+                <span class="member-avatar" aria-hidden="true">{{ memberInitial(member.name) }}</span>
+                <span class="member-name">{{ member.name }}</span>
+              </div>
+              <span v-if="member.id === profile?.id" class="member-you-label">Bạn</span>
+            </div>
           </div>
         </div>
 
         <form class="member-add-row" @submit.prevent="handleAddMember">
+          <span class="material-symbols-outlined member-add-icon" aria-hidden="true">
+            person_add
+          </span>
           <input
             v-model="newMemberName"
             type="text"
@@ -1143,7 +1212,7 @@ onUnmounted(() => {
           />
           <button
             type="submit"
-            class="btn-primary"
+            class="btn-ghost"
             :disabled="!newMemberName.trim() || isSubmitting"
           >
             Thêm
@@ -1156,7 +1225,6 @@ onUnmounted(() => {
       v-if="isJoinModalOpen"
       class="modal-backdrop"
       @click.self="isJoinModalOpen = false"
-      @keydown.esc="isJoinModalOpen = false"
     >
       <div class="modal-card modal-compact" role="dialog" aria-modal="true" aria-label="Tham gia folder team">
         <div class="modal-top">
@@ -1169,13 +1237,14 @@ onUnmounted(() => {
           </button>
         </div>
         <textarea
+          ref="joinTicketInputRef"
           v-model="joinTicketInput"
           rows="3"
-          class="invite-ticket-output"
+          class="modal-desc-input join-ticket-input"
           placeholder="Dán mã mời P2P (tf1:...) từ đồng đội..."
         />
         <div class="modal-footer">
-          <span class="hint">Kết nối trực tiếp qua Internet bằng iroh P2P</span>
+          <span class="hint">Đồng bộ trực tiếp qua Internet</span>
           <div class="modal-buttons">
             <button type="button" class="btn-ghost" @click="isJoinModalOpen = false">Hủy</button>
             <button
@@ -1324,7 +1393,6 @@ onUnmounted(() => {
 
 .add-folder-tab {
   color: var(--ink-muted);
-  border: 1px dashed var(--border-control);
 }
 
 .folder-tab-icon {
@@ -1338,49 +1406,90 @@ onUnmounted(() => {
   gap: var(--space-3);
 }
 
-.members-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.members-btn .material-symbols-outlined {
-  font-size: 0.9375rem;
-}
-
 .team-header-actions {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   flex-wrap: wrap;
+}
+
+.ghost-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ghost-action-btn:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  color: var(--ink-primary);
+}
+
+.ghost-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ghost-action-btn .material-symbols-outlined {
+  font-size: 0.9375rem;
 }
 
 .sync-notice {
   font-size: 0.75rem;
   color: var(--ink-muted);
+  margin-right: var(--space-1);
 }
 
-.invite-box {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  background: var(--surface-subtle);
-}
-
-.invite-head {
+.invite-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.invite-copy-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
 }
 
 .invite-title {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--ink-primary);
+}
+
+.invite-desc {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.invite-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  padding: var(--space-2) var(--space-3);
+}
+
+.invite-copy-btn .material-symbols-outlined {
+  font-size: 0.9375rem;
 }
 
 .invite-ticket-output {
@@ -1706,7 +1815,7 @@ onUnmounted(() => {
 }
 
 .meta-tag.weight-low {
-  color: var(--signal-success-ink);
+  color: var(--ink-muted);
 }
 
 .meta-tag.assignee-tag {
@@ -1885,12 +1994,20 @@ onUnmounted(() => {
   color: var(--signal-danger);
 }
 
+.chip-btn.weight-chip-medium {
+  color: var(--signal-info);
+}
+
+.chip-btn.weight-chip-medium .chip-icon {
+  color: var(--signal-info);
+}
+
 .chip-btn.weight-chip-low {
-  color: var(--signal-success-ink);
+  color: var(--ink-muted);
 }
 
 .chip-btn.weight-chip-low .chip-icon {
-  color: var(--signal-success-ink);
+  color: var(--ink-muted);
 }
 
 .chip-clear {
@@ -1911,17 +2028,17 @@ onUnmounted(() => {
 
 .date-popover {
   position: absolute;
-  top: calc(100% + var(--space-2));
+  bottom: calc(100% + var(--space-2));
   left: 0;
-  width: 16.5rem;
+  width: 14.5rem;
   background: var(--card);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-modal);
-  padding: var(--space-3);
+  padding: var(--space-2);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
   z-index: 60;
 }
 
@@ -2003,7 +2120,7 @@ onUnmounted(() => {
   font: inherit;
   font-size: 0.75rem;
   font-weight: 500;
-  height: 1.875rem;
+  height: 1.625rem;
   border-radius: var(--radius-md);
   display: inline-flex;
   align-items: center;
@@ -2073,14 +2190,36 @@ onUnmounted(() => {
 }
 
 .modal-compact {
-  max-width: 28rem;
+  max-width: 30rem;
+}
+
+.join-ticket-input {
+  font-family: ui-monospace, monospace;
+  font-size: 0.8125rem;
+}
+
+.members-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.members-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
 }
 
 .members-list {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  max-height: 12rem;
+  max-height: 11rem;
   overflow-y: auto;
 }
 
@@ -2088,15 +2227,43 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-1);
   border-radius: var(--radius-md);
+}
+
+.member-info {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.member-avatar {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-full);
   background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .member-name {
   font-size: 0.8125rem;
   font-weight: 500;
   color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.member-you-label {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
 }
 
 .member-add-row {
@@ -2107,16 +2274,25 @@ onUnmounted(() => {
   border-top: 1px solid var(--border-hairline);
 }
 
+.member-add-icon {
+  font-size: 1rem;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
 .member-input {
   flex: 1;
   min-width: 0;
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  background: var(--card);
+  border: none;
+  background: transparent;
   color: var(--ink-primary);
   font: inherit;
   font-size: 0.8125rem;
-  padding: var(--space-2) var(--space-3);
+  padding: 0;
+}
+
+.member-input::placeholder {
+  color: var(--ink-muted);
 }
 
 .modal-footer {
@@ -2131,6 +2307,7 @@ onUnmounted(() => {
 .hint {
   font-size: 0.6875rem;
   color: var(--ink-muted);
+  min-width: 0;
 }
 
 .hint kbd {
@@ -2146,6 +2323,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  flex-shrink: 0;
 }
 
 .btn-ghost {
@@ -2157,6 +2335,7 @@ onUnmounted(() => {
   font-weight: 500;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -2174,6 +2353,7 @@ onUnmounted(() => {
   font-weight: 500;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-md);
+  white-space: nowrap;
   cursor: pointer;
   transition: opacity 0.15s ease;
 }

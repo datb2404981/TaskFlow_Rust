@@ -11,6 +11,7 @@
   --outline-variant: #cbc6bc;
   --primary: #21201a;
   --on-primary: #ffffff;
+  --secondary: #435f88;
   --error: #ba1a1a;
   --error-container: #ffdad6;
   --on-error-container: #93000a;
@@ -32,6 +33,7 @@
   --signal-danger: var(--error);
   --signal-danger-bg: var(--error-container);
   --signal-danger-ink: var(--on-error-container);
+  --signal-info: var(--secondary);
   --signal-success-bg: var(--tertiary-fixed);
   --signal-success-ink: var(--on-tertiary-fixed-variant);
   --backdrop-scrim: rgba(26, 28, 28, 0.24);

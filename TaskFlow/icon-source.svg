@@ -1,4 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#1f2937"/>
-  <text x="256" y="330" font-family="Arial, sans-serif" font-size="220" font-weight="700" fill="#f8fafc" text-anchor="middle">TF</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="tf-bg" x1="160" y1="96" x2="864" y2="928" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2c2b24" />
+      <stop offset="100%" stop-color="#1a1914" />
+    </linearGradient>
+    <linearGradient id="tf-stroke" x1="256" y1="300" x2="768" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#e7e2d9" />
+    </linearGradient>
+  </defs>
+
+  <!-- Warm Charcoal Squircle -->
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#tf-bg)" />
+  <rect x="65" y="65" width="894" height="894" rx="207" stroke="#ffffff" stroke-opacity="0.08" stroke-width="2" />
+
+  <!-- Secondary subtle task lines (TaskFlow rhythm) -->
+  <path d="M312 332H656" stroke="#a19d95" stroke-opacity="0.45" stroke-width="44" stroke-linecap="round" />
+  <path d="M512 688H712" stroke="#a19d95" stroke-opacity="0.35" stroke-width="44" stroke-linecap="round" />
+
+  <!-- Primary geometric check-flow mark -->
+  <path
+    d="M296 520L424 648L728 344"
+    stroke="url(#tf-stroke)"
+    stroke-width="76"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Active flow node -->
+  <circle cx="728" cy="344" r="38" fill="#faf9f8" />
 </svg>

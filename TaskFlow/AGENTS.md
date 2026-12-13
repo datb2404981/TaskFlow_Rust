@@ -17,7 +17,7 @@
 <!-- AUTO_MAP_START -->
 ## Files & Key Symbols
 - `vite.config.ts` (32 lines): host:5
-- `src/App.vue` (2236 lines): WEIGHT_OPTIONS:15, tasks:21, folders:22, activeFolderId:23, folderMembers:24, profile:25, osLabel:26, isLoading:27, isSubmitting:28, errorMessage:29, quickTitle:31, isModalOpen:32
+- `src/App.vue` (2416 lines): WEIGHT_OPTIONS:15, tasks:21, folders:22, activeFolderId:23, folderMembers:24, profile:25, osLabel:26, isLoading:27, isSubmitting:28, errorMessage:29, quickTitle:31, isModalOpen:32
 - `src/main.ts` (5 lines): no top-level symbols
 - `src/vite-env.d.ts` (7 lines): component:5
 - `src/types/task.ts` (45 lines): TaskWeight:1, DeviceProfile:3, TeamMember:8, TeamFolder:14, Task:21, CommandErrorType:35, CommandError:37, AppInfo:42
