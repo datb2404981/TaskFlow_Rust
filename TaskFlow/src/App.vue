@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { check, type Update } from '@tauri-apps/plugin-updater';
+import { relaunch } from '@tauri-apps/plugin-process';
 import type {
   AppInfo,
   CommandError,
@@ -55,6 +57,8 @@ const isSyncing = ref<boolean>(false);
 const syncNotice = ref<string>('');
 const isEditingProfile = ref<boolean>(false);
 const draftProfileName = ref<string>('');
+const availableUpdate = ref<Update | null>(null);
+const isUpdatingApp = ref<boolean>(false);
 let unlistenTasksUpdated: UnlistenFn | null = null;
 let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -579,9 +583,36 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
   }
 }
 
+async function checkForAppUpdate(): Promise<void> {
+  try {
+    const update = await check();
+    if (update) {
+      availableUpdate.value = update;
+    }
+  } catch {
+    // Ignore update check failures in dev/offline mode
+  }
+}
+
+async function handleInstallUpdate(): Promise<void> {
+  if (!availableUpdate.value || isUpdatingApp.value) {
+    return;
+  }
+  isUpdatingApp.value = true;
+  errorMessage.value = '';
+  try {
+    await availableUpdate.value.downloadAndInstall();
+    await relaunch();
+  } catch (err: unknown) {
+    errorMessage.value = formatError(err);
+    isUpdatingApp.value = false;
+  }
+}
+
 onMounted(async () => {
   window.addEventListener('keydown', handleGlobalKeydown);
   void loadInitialData();
+  void checkForAppUpdate();
   unlistenTasksUpdated = await listen<string>('tasks-updated', (event) => {
     if (event.payload === activeFolderId.value) {
       void loadFolderData(activeFolderId.value);
@@ -706,6 +737,30 @@ onUnmounted(() => {
           }}
         </p>
       </header>
+
+      <div v-if="availableUpdate" class="update-banner">
+        <span class="update-text">
+          Có bản cập nhật mới <strong>v{{ availableUpdate.version }}</strong>
+        </span>
+        <div class="error-actions">
+          <button
+            type="button"
+            class="btn-primary update-btn"
+            :disabled="isUpdatingApp"
+            @click="handleInstallUpdate"
+          >
+            {{ isUpdatingApp ? 'Đang cập nhật...' : 'Cập nhật ngay' }}
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            aria-label="Ẩn thông báo cập nhật"
+            @click="availableUpdate = null"
+          >
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      </div>
 
       <div v-if="errorMessage" class="error-banner" role="alert">
         <span class="error-text">{{ errorMessage }}</span>
@@ -1517,6 +1572,29 @@ onUnmounted(() => {
 .subtitle {
   margin: var(--space-1) 0 0;
   color: var(--ink-secondary);
+}
+
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--ink-primary);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--space-4);
+  font-size: 0.8125rem;
+}
+
+.update-text {
+  min-width: 0;
+}
+
+.update-btn {
+  font-size: 0.75rem;
+  padding: var(--space-1) var(--space-3);
 }
 
 .error-banner {

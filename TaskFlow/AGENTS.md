@@ -17,19 +17,19 @@
 <!-- AUTO_MAP_START -->
 ## Files & Key Symbols
 - `vite.config.ts` (32 lines): host:5
-- `src/App.vue` (2416 lines): WEIGHT_OPTIONS:15, tasks:21, folders:22, activeFolderId:23, folderMembers:24, profile:25, osLabel:26, isLoading:27, isSubmitting:28, errorMessage:29, quickTitle:31, isModalOpen:32
+- `src/App.vue` (2494 lines): WEIGHT_OPTIONS:17, tasks:23, folders:24, activeFolderId:25, folderMembers:26, profile:27, osLabel:28, isLoading:29, isSubmitting:30, errorMessage:31, quickTitle:33, isModalOpen:34
 - `src/main.ts` (5 lines): no top-level symbols
 - `src/vite-env.d.ts` (7 lines): component:5
 - `src/types/task.ts` (45 lines): TaskWeight:1, DeviceProfile:3, TeamMember:8, TeamFolder:14, Task:21, CommandErrorType:35, CommandError:37, AppInfo:42
 - `src-tauri/build.rs` (3 lines): main:1
-- `src-tauri/src/commands.rs` (201 lines): os_name:12, os_name:17, os_name:22, AppInfo:28, get_app_info:33, get_profile:40, update_profile_name:45, list_folders:53, create_folder:58, list_folder_members:66, add_folder_member:74, list_tasks:86
+- `src-tauri/src/commands.rs` (223 lines): os_name:12, os_name:17, os_name:22, AppInfo:28, get_app_info:33, get_profile:40, update_profile_name:45, list_folders:53, create_folder:58, list_folder_members:66, add_folder_member:74, list_tasks:88
 - `src-tauri/src/error.rs` (15 lines): CommandError:6
-- `src-tauri/src/lib.rs` (61 lines): run:19
+- `src-tauri/src/lib.rs` (64 lines): run:19
 - `src-tauri/src/main.rs` (6 lines): main:4
 - `src-tauri/src/models.rs` (118 lines): TaskWeight:5, from:10, from:20, default:26, DeviceProfile:33, TeamMember:40, TeamFolder:48, Task:57, default_folder_id:76, normalize_due_date:81, new:93
 - `src-tauri/src/p2p.rs` (266 lines): SYNC_ALPN:17, TICKET_PREFIX:18, MAX_SYNC_MSG_BYTES:19, FolderTicket:22, SyncRequest:29, SyncResponse:37, SyncHandler:44, fmt:50, accept:56, P2pService:95, start:103, create_invite_ticket:139
 - `src-tauri/src/services.rs` (500 lines): PERSONAL_FOLDER_ID:15, ServiceState:18, TaskService:25, new:31, get_profile:55, update_profile_name:60, list_folders:93, create_folder:98, list_folder_members:125, add_folder_member:132, list:152, add:160
-- `src-tauri/src/storage.rs` (88 lines): save_doc:15, load_doc:28, init_db:43, ensure_column:64, connect_and_init:75
+- `src-tauri/src/storage.rs` (89 lines): save_doc:15, load_doc:28, init_db:43, ensure_column:64, connect_and_init:75
 - `src-tauri/src/sync.rs` (229 lines): TASKS_MAP_NAME:7, MEMBERS_MAP_NAME:8, Command:12, tasks_map:42, members_map:46, read_tasks:50, update_task:58, apply_command:76, encode_update:122, merge_update:127, list_tasks:136, list_members:148
 - `src-tauri/src/entity/mod.rs` (1 lines): no top-level symbols
 - `src-tauri/src/entity/task.rs` (22 lines): Model:7, Relation:20

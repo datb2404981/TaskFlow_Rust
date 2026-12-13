@@ -73,12 +73,14 @@ pub fn list_folder_members(
 #[command]
 pub fn add_folder_member(
     state: State<'_, Arc<TaskService>>,
-    p2p: State<'_, Arc<P2pService>>,
+    p2p: State<'_, Option<Arc<P2pService>>>,
     folder_id: String,
     name: String,
 ) -> Result<TeamMember, CommandError> {
     let member = state.add_folder_member(folder_id.clone(), name, now_epoch_secs())?;
-    p2p.spawn_push_folder(folder_id);
+    if let Some(p2p) = p2p.inner() {
+        p2p.spawn_push_folder(folder_id);
+    }
     Ok(member)
 }
 
@@ -93,7 +95,7 @@ pub fn list_tasks(
 #[command]
 pub fn add_task(
     state: State<'_, Arc<TaskService>>,
-    p2p: State<'_, Arc<P2pService>>,
+    p2p: State<'_, Option<Arc<P2pService>>>,
     folder_id: Option<String>,
     title: String,
     description: String,
@@ -111,20 +113,24 @@ pub fn add_task(
         due_date,
         assignee_id,
     )?;
-    p2p.spawn_push_folder(fid);
+    if let Some(p2p) = p2p.inner() {
+        p2p.spawn_push_folder(fid);
+    }
     Ok(task)
 }
 
 #[command]
 pub fn toggle_task(
     state: State<'_, Arc<TaskService>>,
-    p2p: State<'_, Arc<P2pService>>,
+    p2p: State<'_, Option<Arc<P2pService>>>,
     folder_id: Option<String>,
     id: String,
 ) -> Result<Task, CommandError> {
     let fid = folder_id.clone().unwrap_or_else(|| PERSONAL_FOLDER_ID.into());
     let task = state.toggle(folder_id, id, now_epoch_secs())?;
-    p2p.spawn_push_folder(fid);
+    if let Some(p2p) = p2p.inner() {
+        p2p.spawn_push_folder(fid);
+    }
     Ok(task)
 }
 
@@ -132,7 +138,7 @@ pub fn toggle_task(
 #[command]
 pub fn update_task(
     state: State<'_, Arc<TaskService>>,
-    p2p: State<'_, Arc<P2pService>>,
+    p2p: State<'_, Option<Arc<P2pService>>>,
     folder_id: Option<String>,
     id: String,
     title: String,
@@ -152,44 +158,60 @@ pub fn update_task(
         assignee_id,
         now_epoch_secs(),
     )?;
-    p2p.spawn_push_folder(fid);
+    if let Some(p2p) = p2p.inner() {
+        p2p.spawn_push_folder(fid);
+    }
     Ok(task)
 }
 
 #[command]
 pub fn delete_task(
     state: State<'_, Arc<TaskService>>,
-    p2p: State<'_, Arc<P2pService>>,
+    p2p: State<'_, Option<Arc<P2pService>>>,
     folder_id: Option<String>,
     id: String,
 ) -> Result<(), CommandError> {
     let fid = folder_id.clone().unwrap_or_else(|| PERSONAL_FOLDER_ID.into());
     state.delete(folder_id, id)?;
-    p2p.spawn_push_folder(fid);
+    if let Some(p2p) = p2p.inner() {
+        p2p.spawn_push_folder(fid);
+    }
     Ok(())
 }
 
 #[command]
 pub async fn create_invite_ticket(
-    p2p: State<'_, Arc<P2pService>>,
+    p2p: State<'_, Option<Arc<P2pService>>>,
     folder_id: String,
 ) -> Result<String, CommandError> {
+    let p2p = p2p
+        .inner()
+        .as_ref()
+        .ok_or_else(|| CommandError::Io("Dịch vụ P2P chưa sẵn sàng trên thiết bị này".into()))?;
     p2p.create_invite_ticket(&folder_id).await
 }
 
 #[command]
 pub async fn join_folder_by_ticket(
-    p2p: State<'_, Arc<P2pService>>,
+    p2p: State<'_, Option<Arc<P2pService>>>,
     ticket: String,
 ) -> Result<TeamFolder, CommandError> {
+    let p2p = p2p
+        .inner()
+        .as_ref()
+        .ok_or_else(|| CommandError::Io("Dịch vụ P2P chưa sẵn sàng trên thiết bị này".into()))?;
     p2p.join_folder_by_ticket(&ticket).await
 }
 
 #[command]
 pub async fn sync_folder(
-    p2p: State<'_, Arc<P2pService>>,
+    p2p: State<'_, Option<Arc<P2pService>>>,
     folder_id: String,
 ) -> Result<usize, CommandError> {
+    let p2p = p2p
+        .inner()
+        .as_ref()
+        .ok_or_else(|| CommandError::Io("Dịch vụ P2P chưa sẵn sàng trên thiết bị này".into()))?;
     p2p.sync_folder(&folder_id).await
 }
 

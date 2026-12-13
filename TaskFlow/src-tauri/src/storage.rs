@@ -77,7 +77,8 @@ pub async fn connect_and_init(db_path:&Path) -> Result<DatabaseConnection, DbErr
         fs::create_dir_all(parent).map_err(|err| DbErr::Custom(format!("Không thể tạo thư mục dữ liệu: {err}")))?;
     }
 
-    let url = format!("sqlite://{}?mode=rwc", db_path.display());
+    let normalized = db_path.to_string_lossy().replace('\\', "/");
+    let url = format!("sqlite://{normalized}?mode=rwc");
     let db = Database::connect(&url).await?;
 
     let schema = Schema::new(DbBackend::Sqlite);

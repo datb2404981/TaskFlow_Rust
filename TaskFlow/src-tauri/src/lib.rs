@@ -18,25 +18,28 @@ use crate::services::TaskService;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir().map_err(|err| err.to_string())?;
             fs::create_dir_all(&data_dir).map_err(|err| err.to_string())?;
 
             let db_path = data_dir.join("tasks.sqlite");
-            let db = tauri::async_runtime::block_on(storage::connect_and_init(&db_path))
-                .map_err(|err| err.to_string())?;
-            app.manage(db);
+            if let Ok(db) = tauri::async_runtime::block_on(storage::connect_and_init(&db_path)) {
+                app.manage(db);
+            }
 
             let service = Arc::new(TaskService::new(&data_dir).map_err(|err| err.to_string())?);
-            let p2p = tauri::async_runtime::block_on(P2pService::start(
+            let p2p_opt = tauri::async_runtime::block_on(P2pService::start(
                 &data_dir,
                 Arc::clone(&service),
                 app.handle().clone(),
             ))
-            .map_err(|err| err.to_string())?;
+            .ok()
+            .map(Arc::new);
 
             app.manage(service);
-            app.manage(Arc::new(p2p));
+            app.manage(p2p_opt);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
